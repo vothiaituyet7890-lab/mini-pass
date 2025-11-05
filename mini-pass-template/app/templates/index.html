@@ -1,0 +1,9 @@
+{% extends 'layout.html' %}
+{% block content %}
+<h1>Recent posts</h1>
+{% for p in posts %}
+  <div class="card mb-2"><div class="card-body"><h5>{{p.title}}</h5><p>{{p.body}}</p></div></div>
+{% else %}
+  <p>No posts yet.</p>
+{% endfor %}
+{% endblock %}

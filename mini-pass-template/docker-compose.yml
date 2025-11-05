@@ -1,0 +1,58 @@
+version: '3.8'
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: example
+      MYSQL_DATABASE: miniblog
+      MYSQL_USER: user
+      MYSQL_PASSWORD: password
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mailhog:
+    image: mailhog/mailhog
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+    environment:
+      DATABASE_HOST: db
+      DATABASE_USER: user
+      DATABASE_PASSWORD: password
+      DATABASE_NAME: miniblog
+      MAIL_HOST: mailhog
+      MAIL_PORT: "1025"
+      S3_BUCKET: ""
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./app/uploads:/app/uploads
+      - ./backups:/app/backups
+
+  backup:
+    image: alpine:3.18
+    depends_on:
+      - db
+    volumes:
+      - ./backups:/backups
+      - db_data:/var/lib/mysql
+    entrypoint: ["/bin/sh","-c"]
+    command: |
+      apk add --no-cache bash mysql-client &&       while true; do         TIMESTAMP=$(date +'%Y%m%d_%H%M%S');         mkdir -p /backups;         mysqldump -h db -u user -ppassword miniblog > /backups/db_backup_${TIMESTAMP}.sql;         echo "Backup saved /backups/db_backup_${TIMESTAMP}.sql";         sleep 3600;       done
+
+volumes:
+  db_data:
+  backups:
